@@ -633,13 +633,84 @@
     }
 
     @media (max-width: 900px) {
+      body { overflow-x: hidden; }
+      .auth-card, #app-shell, .grid-3, .grid-2 { grid-template-columns: 1fr; }
+      #app-shell > * { min-width: 0; max-width: 100vw; }
+      .auth-hero, .auth-form-side { padding: 24px 20px; }
+      .quick-fill { flex-direction: column; }
 
-      .auth-card,
-      #app-shell,
-      .grid-3,
-      .grid-2 {
-        grid-template-columns: 1fr;
+      /* Mobile App Header + Menu Swipe Kiri-Kanan */
+      .sidebar {
+        padding: 14px 14px 12px;
+        gap: 10px;
+        width: 100%;
       }
+      .sidebar > div { width: 100%; min-width: 0; }
+      .sidebar .brand {
+        padding: 0 0 10px;
+        font-size: 1.12rem;
+        border-bottom: 1px solid rgba(255,255,255,0.1);
+      }
+      .nav-list {
+        flex-direction: row !important;
+        flex-wrap: nowrap !important;
+        overflow-x: auto;
+        gap: 8px;
+        margin-top: 10px;
+        padding-bottom: 4px;
+        -webkit-overflow-scrolling: touch;
+        scrollbar-width: none;
+      }
+      .nav-list::-webkit-scrollbar { display: none; }
+      .nav-item {
+        width: auto !important;
+        white-space: nowrap;
+        flex-shrink: 0;
+        padding: 8px 13px;
+        font-size: 0.82rem;
+        background: rgba(255,255,255,0.08);
+      }
+      .sidebar-footer {
+        width: 100%;
+        flex-direction: row !important;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        border-top: 1px solid rgba(255,255,255,0.1);
+        padding-top: 10px;
+        gap: 6px;
+      }
+      .db-status-box { font-size: 0.7rem; padding: 6px 9px; }
+
+      /* Susunan Kemas Topbar & Kad di Telefon */
+      .topbar {
+        position: static;
+        flex-direction: column;
+        align-items: flex-start;
+        padding: 14px 16px;
+        gap: 10px;
+      }
+      .topbar > div:last-child {
+        width: 100%;
+        justify-content: space-between;
+        flex-wrap: wrap;
+        background: #f8fafc;
+        padding: 9px 12px;
+        border-radius: 10px;
+        border: 1px solid var(--border);
+      }
+      .topbar > div:last-child > div { text-align: left !important; word-break: break-word; }
+      .badge { white-space: nowrap; flex-shrink: 0; }
+      .content { padding: 14px; }
+      .card { padding: 16px; }
+      .card-header { flex-direction: column; align-items: flex-start; }
+      .item-row { flex-direction: column; align-items: flex-start; }
+      .slot-grid { grid-template-columns: repeat(2, 1fr); }
+      .video-stage { min-height: 340px; padding-bottom: 75px; }
+      #local-video { width: 105px; height: 78px; bottom: 72px; right: 10px; }
+      .call-controls { flex-wrap: wrap; justify-content: center; width: 92%; }
+      .chat-container { height: 70vh; }
+    }
 
       .sidebar {
         flex-direction: row;
