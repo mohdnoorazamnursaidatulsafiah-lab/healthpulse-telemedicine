@@ -1,4 +1,4 @@
-const currentUser = getSessionUser();
+let currentUser = getSessionUser();
 if (!currentUser) {
   window.location.href = "index.html";
 }
@@ -7,8 +7,38 @@ let selectedSymptoms = [];
 let activeTriageLevel = "Normal";
 let selectedSlot = "02:00 PM";
 let appliedPromo = { code: null, discount: 0 };
-let assignedPatient = null; // Pesakit aktif yang membuat tempahan dengan doktor ini
+let assignedPatient = null;
 let videoSeconds = 0, videoTimer = null, localStream = null, isMuted = false;
+
+function getInitials(name) {
+  const parts = (name || "U").trim().split(/\s+/);
+  return parts.length >= 2
+    ? (parts[0][0] + parts[1][0]).toUpperCase()
+    : (parts[0].substring(0, 2)).toUpperCase();
+}
+
+function renderProfileUI() {
+  if (!currentUser) return;
+  const isDoc = currentUser.role === "doctor";
+  const initials = getInitials(currentUser.full_name);
+  const roleLabel = isDoc ? "🩺 Doctor / Advisor" : "👤 Patient • Verified";
+
+  document.getElementById("top-user-name").textContent = currentUser.full_name;
+  document.getElementById("top-user-email").textContent = currentUser.email;
+  document.getElementById("top-role-badge").textContent = roleLabel;
+  document.getElementById("top-avatar").textContent = initials;
+
+  document.getElementById("prof-avatar").textContent = initials;
+  document.getElementById("prof-display-name").textContent = currentUser.full_name;
+  document.getElementById("prof-display-email").textContent = currentUser.email;
+  document.getElementById("prof-role-badge").textContent = roleLabel;
+  document.getElementById("prof-id-badge").textContent = "ID: " + (currentUser.id_number || "Not set");
+
+  document.getElementById("prof-name").value = currentUser.full_name || "";
+  document.getElementById("prof-email").value = currentUser.email || "";
+  document.getElementById("prof-role").value = isDoc ? "Doctor / Clinic Advisor" : "Patient";
+  document.getElementById("prof-id-number").value = currentUser.id_number || "";
+}
 
 // Setup UI ikut Role (Patient vs Doctor)
 (async function initPortal() {
@@ -27,20 +57,40 @@ let videoSeconds = 0, videoTimer = null, localStream = null, isMuted = false;
     el.style.background = isDoc ? "white" : "#f8fafc";
   });
 
-  document.getElementById("top-user-name").textContent = currentUser.full_name;
-  document.getElementById("top-user-email").textContent = currentUser.email;
-  document.getElementById("top-role-badge").textContent = isDoc
-    ? "🩺 Doctor / Advisor"
-    : "👤 Patient • Verified";
   document.getElementById("video-peer-title").textContent = isDoc
     ? "Teleconsultation Room (Doctor)"
     : "Teleconsultation Room (Patient)";
+
+  renderProfileUI();
 
   if (!isDoc) {
     await loadDoctorsDropdown();
   }
   refreshAllData();
 })();
+
+// Simpan perubahan Profile ke Supabase
+async function saveUserProfile(e) {
+  e.preventDefault();
+  const newName = document.getElementById("prof-name").value.trim();
+  const newId = document.getElementById("prof-id-number").value.trim();
+  const newPass = document.getElementById("prof-new-pass").value;
+
+  const updates = { full_name: newName, id_number: newId };
+  if (newPass) {
+    if (newPass.length < 6) return showToast("⚠️ Password must be at least 6 characters.");
+    updates.password = newPass;
+  }
+
+  const { error } = await sb.from("hp_users").update(updates).eq("email", currentUser.email);
+  if (error) return showToast("❌ Failed to update profile: " + error.message);
+
+  currentUser = { ...currentUser, ...updates };
+  setSessionUser(currentUser);
+  document.getElementById("prof-new-pass").value = "";
+  renderProfileUI();
+  showToast("✅ Profile updated & saved to database!");
+}
 
 // Muatkan semua doktor berdaftar dari database ke dalam dropdown Booking
 async function loadDoctorsDropdown() {
@@ -89,7 +139,8 @@ const viewMeta = {
   video: ["Consult Via Video Call", "Encrypted live video teleconsultation session."],
   messages: ["Send Medical Message", "Private patient-doctor clinical messaging (PDPA protected)."],
   records: ["Digital Medical Record (EMR)", "View and update patient clinical profile & diagnosis."],
-  prescriptions: ["E-Prescriptions & Pharmacy", "Digitally signed prescriptions synced with pharmacies."]
+  prescriptions: ["E-Prescriptions & Pharmacy", "Digitally signed prescriptions synced with pharmacies."],
+  profile: ["My Profile & Account", "Manage your personal details, ID, and account security."]
 };
 
 function switchView(id) {
@@ -100,7 +151,8 @@ function switchView(id) {
   document.getElementById("view-sub").textContent = viewMeta[id][1];
   if (id === "video") startVideoTimer();
   else stopVideoCallMedia();
-  refreshAllData();
+  if (id === "profile") renderProfileUI();
+  else refreshAllData();
 }
 
 // 1. AI TRIAGE
@@ -277,7 +329,7 @@ function endVideoCall() {
   switchView("dashboard");
 }
 
-// 4. MESSAGES, EMR, PRESCRIPTIONS (TERASING IKUT AKAUN!)
+// 4. MESSAGES, EMR, PRESCRIPTIONS
 async function sendMedicalMessage(e) {
   e.preventDefault();
   const isDoc = currentUser.role === "doctor";
@@ -356,7 +408,7 @@ async function advancePharmacyStatus(id, currentStatus) {
   refreshAllData();
 }
 
-// 5. SYNC DATA IKUT AKAUN MASING-MASING (STRICT PDPA ISOLATION!)
+// 5. SYNC DATA IKUT AKAUN (PDPA ISOLATION)
 async function refreshAllData() {
   if (!isCloud || !currentUser) return;
   const isDoc = currentUser.role === "doctor";
@@ -364,7 +416,6 @@ async function refreshAllData() {
   let appts = [], rxs = [], msgs = [], rec = null;
 
   if (isDoc) {
-    // Doktor hanya lihat tempahan & preskripsi atas nama dirinya sahaja
     const [aRes, rRes] = await Promise.all([
       sb.from("hp_appointments").select("*").ilike("doctor_name", `%${currentUser.full_name}%`).order("created_at", { ascending: false }),
       sb.from("hp_prescriptions").select("*").ilike("doctor_name", `%${currentUser.full_name}%`).order("created_at", { ascending: false })
@@ -385,7 +436,6 @@ async function refreshAllData() {
       rec = eRes.data;
     }
   } else {
-    // Pesakit hanya lihat data dirinya sendiri sahaja
     const [aRes, rRes, mRes, eRes] = await Promise.all([
       sb.from("hp_appointments").select("*").eq("patient_email", currentUser.email).order("created_at", { ascending: false }),
       sb.from("hp_prescriptions").select("*").eq("patient_email", currentUser.email).order("created_at", { ascending: false }),
@@ -399,12 +449,10 @@ async function refreshAllData() {
     rec = eRes.data;
   }
 
-  // Update Stats
   document.getElementById("stat-appts").textContent = appts.length;
   document.getElementById("stat-rxs").textContent = rxs.length;
   document.getElementById("stat-msgs").textContent = msgs.length;
 
-  // Render Appointments
   document.getElementById("appointments-tbody").innerHTML =
     appts
       .map(
@@ -420,7 +468,6 @@ async function refreshAllData() {
       )
       .join("") || `<tr><td colspan="6" style="text-align:center; color:var(--muted); padding:24px;">No appointments yet.</td></tr>`;
 
-  // Render Messages
   const chatEl = document.getElementById("medical-chat-list");
   chatEl.innerHTML =
     msgs
@@ -432,7 +479,6 @@ async function refreshAllData() {
     `<div style="margin:auto; text-align:center; color:var(--muted); font-size:0.86rem;">No medical messages yet.</div>`;
   chatEl.scrollTop = chatEl.scrollHeight;
 
-  // Render Digital Medical Record (EMR)
   if (rec) {
     document.getElementById("emr-name").value = rec.patient_name || currentUser.full_name;
     document.getElementById("emr-blood").value = rec.blood_type || "";
@@ -449,7 +495,6 @@ async function refreshAllData() {
     document.getElementById("emr-updated-by").textContent = isDoc ? "No Patient Assigned" : "New Patient Record";
   }
 
-  // Render E-Prescriptions
   document.getElementById("prescriptions-list").innerHTML =
     rxs
       .map(
