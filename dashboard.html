@@ -1,0 +1,422 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>HealthPulse — Telemedicine Portal</title>
+    <link rel="stylesheet" href="style.css" />
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+</head>
+
+<body>
+    <section id="app-shell">
+        <aside class="sidebar">
+            <div>
+                <div class="brand">
+                    <div class="brand-icon">❤️</div>
+                    HealthPulse
+                </div>
+
+                <!-- Patient Nav -->
+                <nav class="nav-list" id="nav-patient">
+                    <button class="nav-item active" data-view="dashboard" onclick="switchView('dashboard')">🏠
+                        Dashboard</button>
+                    <button class="nav-item" data-view="triage" onclick="switchView('triage')">🤖 AI Triage</button>
+                    <button class="nav-item" data-view="booking" onclick="switchView('booking')">📅 Schedule &amp;
+                        Payment</button>
+                    <button class="nav-item" data-view="video" onclick="switchView('video')">🎥 Video Call</button>
+                    <button class="nav-item" data-view="messages" onclick="switchView('messages')">💬 Medical
+                        Message</button>
+                    <button class="nav-item" data-view="records" onclick="switchView('records')">📋 Medical
+                        Record</button>
+                    <button class="nav-item" data-view="prescriptions" onclick="switchView('prescriptions')">💊
+                        E-Prescriptions</button>
+                </nav>
+
+                <!-- Doctor Nav -->
+                <nav class="nav-list hidden" id="nav-doctor">
+                    <button class="nav-item active" data-view="dashboard" onclick="switchView('dashboard')">🩺 Doctor
+                        Queue</button>
+                    <button class="nav-item" data-view="video" onclick="switchView('video')">🎥 Video Call</button>
+                    <button class="nav-item" data-view="messages" onclick="switchView('messages')">💬 Messages</button>
+                    <button class="nav-item" data-view="records" onclick="switchView('records')">📋 Update Medical
+                        Record</button>
+                    <button class="nav-item" data-view="prescriptions" onclick="switchView('prescriptions')">💊 Issue
+                        E-Prescription</button>
+                </nav>
+            </div>
+
+            <div class="sidebar-footer">
+                <div id="db-status-pill" class="db-status-box">🟢 Supabase Live</div>
+                <button class="btn btn-sm" style="background:rgba(255,255,255,0.1); color:white;"
+                    onclick="refreshAllData()">🔄 Sync</button>
+                <button class="btn btn-sm" style="background:rgba(239,68,68,0.2); color:#fca5a5;"
+                    onclick="logout()">Sign Out</button>
+            </div>
+        </aside>
+
+        <div>
+            <header class="topbar">
+                <div>
+                    <h2 id="view-title" style="font-size:1.18rem;">Dashboard</h2>
+                    <p id="view-sub" style="font-size:0.8rem; color:var(--muted);">HealthPulse Telemedicine Platform</p>
+                </div>
+                <div style="display:flex; align-items:center; gap:10px;">
+                    <span class="badge badge-green" id="top-role-badge">Patient</span>
+                    <div style="text-align:right; font-size:0.83rem;">
+                        <strong id="top-user-name">User</strong><br />
+                        <span id="top-user-email" style="color:var(--muted); font-size:0.74rem;"></span>
+                    </div>
+                </div>
+            </header>
+
+            <main class="content">
+                <!-- VIEW: DASHBOARD -->
+                <div id="view-dashboard" class="view-section">
+                    <div class="grid-3" style="margin-bottom: 18px;">
+                        <div class="card">
+                            <div class="stat-label">Total Appointments</div>
+                            <div class="stat-value" id="stat-appts">0</div>
+                            <span class="badge badge-blue">Synced with Cloud DB</span>
+                        </div>
+                        <div class="card">
+                            <div class="stat-label">E-Prescriptions Issued</div>
+                            <div class="stat-value" id="stat-rxs">0</div>
+                            <span class="badge badge-green">Linked to Pharmacy System</span>
+                        </div>
+                        <div class="card">
+                            <div class="stat-label">Medical Messages</div>
+                            <div class="stat-value" id="stat-msgs">0</div>
+                            <span class="badge badge-amber">End-to-End Logged</span>
+                        </div>
+                    </div>
+
+                    <div class="card">
+                        <div class="card-header">
+                            <span class="card-title">📅 Scheduled Appointments &amp; Payment Records</span>
+                            <button class="btn btn-primary btn-sm" id="dash-book-btn" onclick="switchView('booking')">+
+                                New Appointment</button>
+                        </div>
+                        <div style="overflow-x:auto;">
+                            <table>
+                                <thead>
+                                    <tr>
+                                        <th>Ref</th>
+                                        <th>Patient / Doctor</th>
+                                        <th>Type &amp; Schedule</th>
+                                        <th>AI Triage</th>
+                                        <th>Payment</th>
+                                        <th>Action</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="appointments-tbody"></tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- VIEW: AI SYMPTOM TRIAGE -->
+                <div id="view-triage" class="view-section hidden">
+                    <div class="card">
+                        <div class="card-header">
+                            <div>
+                                <span class="card-title">🤖 Run AI Symptom Triage</span>
+                                <p style="font-size:0.82rem; color:var(--muted);">Secondary Actor: <strong>AI Triage
+                                        Engine</strong></p>
+                            </div>
+                            <span class="badge badge-blue">PDPA Schema Verified</span>
+                        </div>
+
+                        <label>Select Current Symptoms:</label>
+                        <div class="symptom-grid">
+                            <div class="symptom-chip" onclick="toggleSym(this,'Fever (>38°C)','Moderate')">🌡️ Fever
+                                (&gt;38°C)</div>
+                            <div class="symptom-chip" onclick="toggleSym(this,'Persistent Cough','Moderate')">😷
+                                Persistent Cough</div>
+                            <div class="symptom-chip" onclick="toggleSym(this,'Sore Throat','Low')">🗣️ Sore Throat
+                            </div>
+                            <div class="symptom-chip" onclick="toggleSym(this,'Headache / Fatigue','Low')">🤕 Headache
+                            </div>
+                            <div class="symptom-chip" onclick="toggleSym(this,'Stomach Pain','Moderate')">🤢 Stomach
+                                Pain</div>
+                            <div class="symptom-chip critical" onclick="toggleSym(this,'Severe Chest Pain','URGENT')">🚨
+                                Severe Chest Pain</div>
+                            <div class="symptom-chip critical" onclick="toggleSym(this,'Shortness of Breath','URGENT')">
+                                🚨 Shortness of Breath</div>
+                        </div>
+
+                        <div class="grid-2" style="margin-bottom:14px;">
+                            <div>
+                                <label>Duration</label>
+                                <select id="triage-duration">
+                                    <option>Less than 24 hours</option>
+                                    <option selected>2 – 3 days</option>
+                                    <option>4 – 7 days</option>
+                                    <option>More than 1 week</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label>Additional Clinical Notes</label>
+                                <input type="text" id="triage-notes" placeholder="e.g., Mild chills at night..." />
+                            </div>
+                        </div>
+
+                        <button class="btn btn-primary" onclick="runTriage()">Analyze via AI Triage Engine &amp; Save
+                            →</button>
+                        <div id="triage-result-box" class="hidden"
+                            style="margin-top:16px; padding:16px; border-radius:12px;"></div>
+                    </div>
+                </div>
+
+                <!-- VIEW: SCHEDULE & PAYMENT -->
+                <div id="view-booking" class="view-section hidden">
+                    <div class="grid-2">
+                        <div class="card">
+                            <div class="card-header">
+                                <span class="card-title">1. Schedule Appointment</span>
+                                <span class="badge badge-blue">Includes Auth</span>
+                            </div>
+                            <div id="triage-banner" class="hidden"
+                                style="background:var(--primary-light); color:var(--primary-dark); padding:10px; border-radius:10px; font-size:0.82rem; font-weight:700; margin-bottom:12px;">
+                            </div>
+
+                            <div class="form-group">
+                                <label>Consultation Type</label>
+                                <select id="bk-type" onchange="recalcPayment()">
+                                    <option value="Video Teleconsultation" data-fee="60">🎥 Video Teleconsultation (RM
+                                        60.00)</option>
+                                    <option value="In-Clinic Visit (Batu Pahat)" data-fee="80">🏥 In-Clinic Visit — Batu
+                                        Pahat (RM 80.00)</option>
+                                    <option value="Specialist Video Consult" data-fee="120">🩺 Specialist Video Consult
+                                        (RM 120.00)</option>
+                                </select>
+                            </div>
+                            <div class="form-group">
+                                <label>Doctor / Clinic Advisor</label>
+                                <select id="bk-doctor">
+                                    <option>Dr. Amirul Hakim (General Physician)</option>
+                                    <option>Dr. Nurul Izzah (Family Medicine)</option>
+                                    <option>Dr. Tan Wei Ming (Internal Medicine)</option>
+                                </select>
+                            </div>
+                            <div class="form-group">
+                                <label>Date</label>
+                                <input type="date" id="bk-date" value="2026-12-26" />
+                            </div>
+                            <div class="form-group">
+                                <label>Available Time Slot</label>
+                                <div class="slot-grid">
+                                    <button type="button" class="slot-btn" onclick="pickSlot(this,'10:00 AM')">10:00
+                                        AM</button>
+                                    <button type="button" class="slot-btn selected"
+                                        onclick="pickSlot(this,'02:00 PM')">02:00 PM</button>
+                                    <button type="button" class="slot-btn" onclick="pickSlot(this,'03:30 PM')">03:30
+                                        PM</button>
+                                    <button type="button" class="slot-btn" onclick="pickSlot(this,'04:30 PM')">04:30
+                                        PM</button>
+                                    <button type="button" class="slot-btn" onclick="pickSlot(this,'08:00 PM')">08:00
+                                        PM</button>
+                                    <button type="button" class="slot-btn" onclick="pickSlot(this,'09:00 PM')">09:00
+                                        PM</button>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="card">
+                            <div class="card-header">
+                                <span class="card-title">2. Process Payment</span>
+                                <span class="badge badge-green">💳 Payment Gateway</span>
+                            </div>
+
+                            <div class="form-group">
+                                <label>Apply Promo Code (Try: <code>UTHM20</code>, <code>HEALTH10</code>,
+                                    <code>FIRST50</code>)</label>
+                                <div style="display:flex; gap:8px;">
+                                    <input type="text" id="promo-input" placeholder="Enter promo code..." />
+                                    <button type="button" class="btn btn-outline btn-sm"
+                                        onclick="applyPromo()">Apply</button>
+                                </div>
+                                <small id="promo-msg" style="display:block; margin-top:5px; font-weight:600;"></small>
+                            </div>
+
+                            <div class="summary-box">
+                                <div class="summary-line"><span>Consultation Fee</span><strong id="pay-base">RM
+                                        60.00</strong></div>
+                                <div class="summary-line" style="color:var(--success);"><span>Promo
+                                        Discount</span><strong id="pay-disc">- RM 0.00</strong></div>
+                                <div class="summary-total"><span>Total Payable</span><span id="pay-total">RM
+                                        60.00</span></div>
+                            </div>
+
+                            <div class="form-group">
+                                <label>Payment Gateway Method</label>
+                                <select id="pay-method">
+                                    <option>FPX Online Banking (Maybank2u / CIMB Clicks)</option>
+                                    <option>Touch 'n Go eWallet</option>
+                                    <option>Visa / Mastercard Credit/Debit</option>
+                                </select>
+                            </div>
+
+                            <button class="btn btn-success btn-block" onclick="submitBookingAndPayment()">💳 Authorize
+                                Payment &amp; Confirm Booking</button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- VIEW: VIDEO CALL -->
+                <div id="view-video" class="view-section hidden">
+                    <div class="card">
+                        <div class="card-header">
+                            <div>
+                                <span class="card-title">🎥 Consult Via Video Call</span>
+                                <p style="font-size:0.82rem; color:var(--muted);">Encrypted WebRTC Room between Patient
+                                    &amp; Doctor</p>
+                            </div>
+                            <span class="badge badge-green" id="video-timer">● LIVE 00:00</span>
+                        </div>
+
+                        <div class="video-stage">
+                            <div
+                                style="width:90px; height:90px; border-radius:50%; background:linear-gradient(135deg,#0284c7,#38bdf8); display:flex; align-items:center; justify-content:center; font-size:2rem; margin-bottom:12px;">
+                                🩺</div>
+                            <h3 id="video-peer-title">Connected: Dr. Amirul Hakim</h3>
+                            <p style="font-size:0.84rem; color:#94a3b8;">End-to-End Encrypted Teleconsultation Stream
+                            </p>
+
+                            <video id="local-video" autoplay muted playsinline></video>
+
+                            <div class="call-controls">
+                                <button class="ctrl-btn" id="btn-webcam" onclick="toggleRealWebcam()">📹 Webcam</button>
+                                <button class="ctrl-btn" id="btn-mute" onclick="toggleMute()">🎤 Mic On</button>
+                                <button class="ctrl-btn end" onclick="endVideoCall()">📞 End Call</button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- VIEW: MEDICAL MESSAGES -->
+                <div id="view-messages" class="view-section hidden">
+                    <div class="card chat-container">
+                        <div class="card-header">
+                            <div>
+                                <span class="card-title">💬 Send Medical Message</span>
+                                <p style="font-size:0.82rem; color:var(--muted);">Persistent cloud chat between Patient
+                                    &amp; Doctor</p>
+                            </div>
+                            <button class="btn btn-outline btn-sm" onclick="refreshAllData()">🔄 Refresh</button>
+                        </div>
+                        <div class="chat-messages" id="medical-chat-list"></div>
+                        <form style="display:flex; gap:8px;" onsubmit="sendMedicalMessage(event)">
+                            <input type="text" id="msg-input" placeholder="Write a secure medical message..."
+                                required />
+                            <button type="submit" class="btn btn-primary">Send →</button>
+                        </form>
+                    </div>
+                </div>
+
+                <!-- VIEW: DIGITAL MEDICAL RECORD -->
+                <div id="view-records" class="view-section hidden">
+                    <div class="card" style="max-width: 780px;">
+                        <div class="card-header">
+                            <div>
+                                <span class="card-title">📋 Digital Medical Record (EMR)</span>
+                                <p style="font-size:0.82rem; color:var(--muted);">Encrypted clinical profile &amp;
+                                    doctor diagnosis</p>
+                            </div>
+                            <span class="badge badge-blue" id="emr-updated-by">Updated by Doctor</span>
+                        </div>
+
+                        <form onsubmit="saveMedicalRecord(event)">
+                            <div class="grid-2">
+                                <div class="form-group">
+                                    <label>Patient Name</label>
+                                    <input type="text" id="emr-name" readonly style="background:#f8fafc;" />
+                                </div>
+                                <div class="form-group">
+                                    <label>Blood Type</label>
+                                    <input type="text" id="emr-blood" />
+                                </div>
+                            </div>
+                            <div class="form-group">
+                                <label>Known Allergies</label>
+                                <input type="text" id="emr-allergies" />
+                            </div>
+                            <div class="form-group">
+                                <label>Latest Clinical Diagnosis</label>
+                                <input type="text" id="emr-diagnosis" />
+                            </div>
+                            <div class="form-group">
+                                <label>Doctor Clinical Notes</label>
+                                <textarea id="emr-notes" rows="3"></textarea>
+                            </div>
+                            <button type="submit" id="emr-save-btn" class="btn btn-primary">💾 Update Digital Medical
+                                Record</button>
+                        </form>
+                    </div>
+                </div>
+
+                <!-- VIEW: E-PRESCRIPTIONS & PHARMACY -->
+                <div id="view-prescriptions" class="view-section hidden">
+                    <div class="card hidden" id="doctor-issue-rx-card" style="margin-bottom: 18px;">
+                        <div class="card-header">
+                            <div>
+                                <span class="card-title">📝 Issue E-Prescription</span>
+                                <p style="font-size:0.82rem; color:var(--muted);">Links to Digital Medical Record &amp;
+                                    Pharmacy System</p>
+                            </div>
+                            <span class="badge badge-green">Pharmacy API Active</span>
+                        </div>
+                        <form onsubmit="issuePrescription(event)">
+                            <div class="grid-2">
+                                <div class="form-group">
+                                    <label>Medication &amp; Strength</label>
+                                    <input type="text" id="rx-med" placeholder="e.g., Amoxicillin 500mg" required />
+                                </div>
+                                <div class="form-group">
+                                    <label>Target Pharmacy System</label>
+                                    <select id="rx-pharmacy">
+                                        <option>Alpro Pharmacy Batu Pahat</option>
+                                        <option>HealthPulse Central Pharmacy</option>
+                                        <option>Caring Pharmacy Johor Bahru</option>
+                                    </select>
+                                </div>
+                            </div>
+                            <div class="grid-2">
+                                <div class="form-group">
+                                    <label>Dosage &amp; Frequency</label>
+                                    <input type="text" id="rx-dosage" placeholder="e.g., 1 capsule 3x daily" required />
+                                </div>
+                                <div class="form-group">
+                                    <label>Duration</label>
+                                    <input type="text" id="rx-duration" placeholder="e.g., 5 days" required />
+                                </div>
+                            </div>
+                            <div class="form-group">
+                                <label>Clinical Notes</label>
+                                <input type="text" id="rx-notes" placeholder="Complete full course." />
+                            </div>
+                            <button type="submit" class="btn btn-success">🔒 Sign &amp; Send to Pharmacy System</button>
+                        </form>
+                    </div>
+
+                    <div class="card">
+                        <div class="card-header">
+                            <div>
+                                <span class="card-title">💊 E-Prescriptions &amp; Pharmacy Fulfillment</span>
+                                <p style="font-size:0.82rem; color:var(--muted);">Secondary Actor: <strong>Pharmacy
+                                        System</strong></p>
+                            </div>
+                        </div>
+                        <div id="prescriptions-list"></div>
+                    </div>
+                </div>
+            </main>
+        </div>
+    </section>
+
+    <script src="supabase-config.js"></script>
+    <script src="app.js"></script>
+</body>
+
+</html>
